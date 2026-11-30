@@ -2,98 +2,194 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="theme-color" content="#0c0c0c">
+    <meta name="color-scheme" content="dark">
+    <meta name="mobile-web-app-capable" content="yes">
     <title>Smart Terminal - Cross-Platform Web Edition</title>
     <!-- Marked.js for Markdown & DOMPurify for security -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
     <style>
         * { box-sizing: border-box; }
-        body, html {
+        html, body {
             margin: 0; padding: 0;
             background-color: #0c0c0c;
             color: #cccccc;
             font-family: 'Consolas', 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
             font-size: 16px;
-            height: 100vh;
-            overflow-y: auto;
+            height: 100%;
+            overflow: hidden;
+            overscroll-behavior: none;
             user-select: text;
+            -webkit-text-size-adjust: 100%;
+        }
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: var(--app-h, 100dvh);
         }
         ::selection {
             background-color: #ffffff;
             color: #0c0c0c;
         }
+        .hidden { display: none !important; }
+
+        /* ---------- Bottom bar (target chip + toggles + status) ---------- */
+        :root { --c-local: #4ec9b0; --c-remote: #c586c0; --c-offline: #f44747; --tgt: var(--c-local); }
+        body.t-remote { --tgt: var(--c-remote); }
+        body.t-offline { --tgt: var(--c-offline); }
+        #bottom-bar {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 36px;
+            padding: 3px 8px;
+            border-top: 1px solid #1d1d1d;
+        }
+        #bottom-bar .spacer { flex: 1 1 0; min-width: 0; }
+        .badge {
+            font-family: inherit;
+            font-size: 13px;
+            line-height: 1.2;
+            padding: 4px 9px;
+            border-radius: 4px;
+            background: #1e1e1e;
+            border: 1px solid #333;
+            color: #cccccc;
+            user-select: none;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+        button.badge { cursor: pointer; }
+        button.badge:active { background: #2a2a2a; }
+        #target-chip {
+            flex: 0 1 auto;
+            min-width: 0;
+            max-width: 62%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: bold;
+            color: var(--tgt);
+            border-color: var(--tgt);
+        }
+        #md-toggle { color: #4daafc; border-color: #0078d7; }
+        #md-toggle.off { color: #888; border-color: #333; opacity: 0.7; }
+        #kbd-toggle.on { border-color: #4ec9b0; color: #4ec9b0; }
+        #sound-toggle.off { color: #888; }
+        #status-bar { padding: 4px 8px; }
+        .status-online { color: #4ec9b0; }
+        .status-running { color: #dcdcaa; }
+        .status-waiting { color: #ffb454; border-color: #ffb454; }
+        .status-offline { color: #f44747; }
+
+
+        /* ---------- Terminal ---------- */
         #terminal {
-            padding: 15px;
-            min-height: 100%;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            padding: 12px 15px 16px 15px;
+            padding-top: calc(10px + env(safe-area-inset-top, 0px));
+            padding-left: calc(15px + env(safe-area-inset-left, 0px));
+            padding-right: calc(15px + env(safe-area-inset-right, 0px));
             cursor: text;
         }
         .header-text {
-            margin-bottom: 16px;
+            margin-bottom: 8px;
+            color: #8a8a8a;
+            font-size: 13px;
             line-height: 1.4;
+            overflow-wrap: anywhere;
         }
         .history-item {
             margin-top: 6px;
             margin-bottom: 2px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
         }
         .stream-output {
             white-space: pre-wrap;
             word-wrap: break-word;
+            overflow-wrap: anywhere;
             margin: 0 0 8px 0;
             line-height: 1.35;
         }
         .error-output {
             color: #ff5555;
             white-space: pre-wrap;
+            overflow-wrap: anywhere;
             margin: 0 0 8px 0;
         }
-        .input-line {
-            display: flex;
-            align-items: center;
-            margin-top: 4px;
+        .system-note {
+            color: #888;
+            font-style: italic;
+            margin: 6px 0;
         }
+        #input-container {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            margin: 4px 0 0 0;
+            padding: 0 0 0 8px;
+            border-left: 3px solid var(--tgt);
+            border-bottom: 1px solid transparent;
+        }
+        .history-item { border-left: 3px solid var(--tgt); padding-left: 8px; }
+        .prompt { color: var(--tgt); }
         .prompt {
-            white-space: pre;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            max-width: 100%;
+            flex: 0 1 auto;
         }
         #cmd-input {
             background: transparent;
             border: none;
+            border-radius: 0;
             color: #cccccc;
             font-family: inherit;
             font-size: inherit;
-            flex-grow: 1;
+            flex: 1 1 10ch;
+            min-width: 10ch;
             outline: none;
-            padding: 0;
+            padding: 2px 0;
             margin: 0;
+            -webkit-appearance: none;
+            appearance: none;
         }
-        #top-controls {
-            position: fixed;
-            top: 8px;
-            right: 16px;
-            display: flex;
-            gap: 8px;
-            z-index: 100;
+        #input-container.waiting {
+            border-bottom-color: #ffb454;
+            background: rgba(255, 180, 84, 0.08);
         }
-        .badge {
-            font-size: 12px;
-            padding: 4px 10px;
-            border-radius: 4px;
-            background: #1e1e1e;
-            border: 1px solid #333;
-            user-select: none;
-        }
-        #md-toggle {
-            cursor: pointer;
-            color: #4daafc;
-            border-color: #0078d7;
-        }
-        #md-toggle.off {
-            color: #888;
-            border-color: #333;
-        }
-        .status-online { color: #4ec9b0; }
-        .status-running { color: #dcdcaa; }
-        .status-offline { color: #f44747; }
+        #input-container.waiting #cmd-input { caret-color: #ffb454; }
 
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-6px); }
+            40% { transform: translateX(6px); }
+            60% { transform: translateX(-4px); }
+            80% { transform: translateX(4px); }
+        }
+        @keyframes flashbad {
+            0%, 100% { background: transparent; }
+            30% { background: rgba(255, 85, 85, 0.25); }
+        }
+        #input-container.bad { animation: shake 0.3s, flashbad 0.3s; }
+        @media (prefers-reduced-motion: reduce) {
+            #input-container.bad { animation: flashbad 0.3s; }
+        }
+
+        /* ---------- Markdown ---------- */
         .markdown-output {
             background-color: #161616;
             border-left: 3px solid #0078d7;
@@ -104,10 +200,9 @@
             color: #e6e6e6;
             white-space: normal;
             line-height: 1.5;
+            overflow-wrap: anywhere;
         }
-        .markdown-output p {
-            margin: 0.4em 0;
-        }
+        .markdown-output p { margin: 0.4em 0; }
         .markdown-output h1, .markdown-output h2, .markdown-output h3 {
             color: #4daafc;
             margin-top: 0.4em;
@@ -126,95 +221,480 @@
             border-radius: 4px;
             overflow-x: auto;
         }
+        .markdown-output img { max-width: 100%; }
         .markdown-output table {
             border-collapse: collapse;
             width: 100%;
             margin: 10px 0;
+            display: block;
+            overflow-x: auto;
         }
         .markdown-output th, .markdown-output td {
             border: 1px solid #444;
             padding: 6px 10px;
             text-align: left;
         }
+
+        /* ---------- Bottom dock: suggestions + key toolbar ---------- */
+        #bottom-dock {
+            flex: 0 0 auto;
+            background: #111;
+            border-top: 1px solid #262626;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            padding-left: env(safe-area-inset-left, 0px);
+            padding-right: env(safe-area-inset-right, 0px);
+        }
+        #suggestions, #toolbar {
+            display: flex;
+            gap: 6px;
+            padding: 6px 8px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            touch-action: pan-x;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #suggestions::-webkit-scrollbar, #toolbar::-webkit-scrollbar { display: none; }
+        #suggestions { border-bottom: 1px solid #1d1d1d; }
+        .chip, .key {
+            flex: 0 0 auto;
+            font-family: inherit;
+            color: #cccccc;
+            background: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 6px;
+            -webkit-tap-highlight-color: transparent;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .chip {
+            min-height: 34px;
+            padding: 4px 12px;
+            font-size: 14px;
+            color: #9cdcfe;
+        }
+        .chip.active {
+            background: #0078d7;
+            border-color: #4daafc;
+            color: #ffffff;
+        }
+        .key {
+            min-width: 40px;
+            min-height: 40px;
+            padding: 0 12px;
+            font-size: 15px;
+        }
+        .key.wide { min-width: 52px; }
+        .key.sym { font-size: 18px; min-width: 42px; }
+        .key:active { background: #333; border-color: #4daafc; }
+        .key.danger { color: #ff7777; }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 700px), (pointer: coarse) {
+            #cmd-input, .prompt { font-size: 16px; } /* >=16px avoids iOS/Android zoom on focus */
+            .stream-output, .history-item, .error-output { font-size: 14px; }
+            #terminal { padding: 8px 10px 12px 10px; }
+            .markdown-output { padding: 8px 12px; }
+        }
+        @media (max-width: 600px) {
+            #bottom-bar { gap: 4px; padding: 3px 6px; }
+            .badge { padding: 4px 8px; font-size: 14px; }
+            .badge .label { display: none; }
+            #target-chip { font-size: 13px; max-width: 58%; }
+            .header-text { font-size: 12px; }
+        }
+
+        /* ---------- Target sheet ---------- */
+        #sheet-backdrop {
+            position: fixed; inset: 0; z-index: 200;
+            background: rgba(0,0,0,0.55);
+            display: flex; align-items: flex-end; justify-content: center;
+        }
+        #sheet {
+            width: min(100%, 520px);
+            max-height: 80%;
+            overflow-y: auto;
+            background: #151515;
+            border: 1px solid #333;
+            border-bottom: none;
+            border-radius: 12px 12px 0 0;
+            padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+            font-size: 14px;
+        }
+        #sheet h3 { margin: 0 0 8px 0; font-size: 15px; color: #ddd; display: flex; justify-content: space-between; align-items: center; }
+        #sheet-close { background: none; border: none; color: #999; font-size: 20px; cursor: pointer; padding: 4px 8px; }
+        .dev-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+        .dev-pick {
+            flex: 1 1 auto; min-width: 0; text-align: left;
+            font-family: inherit; font-size: 15px; color: #ddd;
+            background: #1e1e1e; border: 1px solid #333; border-radius: 6px;
+            padding: 10px 12px; min-height: 44px; cursor: pointer;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .dev-pick.current { border-color: var(--c-sel, #4daafc); box-shadow: inset 3px 0 0 var(--c-sel, #4daafc); }
+        .dev-pick.is-local { --c-sel: var(--c-local); }
+        .dev-pick.is-remote { --c-sel: var(--c-remote); }
+        .dev-pick:disabled { opacity: 0.45; cursor: not-allowed; }
+        .dev-revoke { flex: 0 0 auto; min-width: 44px; min-height: 44px; background: #1e1e1e; border: 1px solid #333; border-radius: 6px; color: #ff7777; font-size: 16px; cursor: pointer; }
+        .sheet-btn { width: 100%; min-height: 44px; margin-top: 8px; font-family: inherit; font-size: 15px; color: #fff; background: #0078d7; border: 1px solid #4daafc; border-radius: 6px; cursor: pointer; }
+        .sheet-note { color: #999; font-size: 13px; margin: 8px 0 0 0; line-height: 1.4; overflow-wrap: anywhere; }
+        .pair-box { margin-top: 8px; padding: 10px; background: #0c0c0c; border: 1px solid #333; border-radius: 6px; }
+        .pair-code { font-size: 26px; letter-spacing: 3px; color: #dcdcaa; text-align: center; margin: 4px 0 8px 0; }
+        .pair-cmd { display: block; padding: 8px; background: #000; border-radius: 4px; color: #9cdcfe; font-size: 13px; overflow-wrap: anywhere; user-select: all; }
     </style>
 </head>
 <body>
-    <div id="top-controls">
-        <div id="md-toggle" class="badge" onclick="toggleAutoMarkdown(event)">✨ Auto-Markdown: ON</div>
-        <div id="status-bar" class="badge status-offline">Connecting...</div>
-    </div>
-
     <div id="terminal">
-        <div class="header-text">
-            {{ os_banner }}<br>
-            (c) TrySingh. All rights reserved.<br><br>
-            <em>Tips: Highlight text & press <b>Ctrl+C / Cmd+C</b> (or Right-Click) to copy. Press <b>Ctrl+C</b> while running to stop. Press <b>Tab</b> to autocomplete.</em>
-        </div>
+        <div class="header-text">{{ os_banner }}  ·  type <b>help</b> for tips</div>
 
         <div id="output-container"></div>
 
-        <div class="input-line" id="input-container">
+        <form id="input-container" autocomplete="off" action="javascript:void(0)">
             <span id="prompt-label" class="prompt">{{ initial_prompt }}</span>
-            <input type="text" id="cmd-input" value="" autofocus autocomplete="off" spellcheck="false">
+            <input type="text" id="cmd-input" value="" autofocus
+                   autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"
+                   enterkeyhint="send" inputmode="text" aria-label="Command input">
+        </form>
+    </div>
+
+    <div id="bottom-dock">
+        <div id="suggestions" class="hidden" aria-label="Autocomplete suggestions"></div>
+        <div id="toolbar" class="hidden" aria-label="Key toolbar"></div>
+        <div id="bottom-bar">
+            <button type="button" id="target-chip" class="badge" title="Switch machine" aria-haspopup="dialog">🟢 server</button>
+            <span class="spacer"></span>
+            <button type="button" id="md-toggle" class="badge" title="Auto-Markdown: ON (tap to toggle)">✨</button>
+            <button type="button" id="kbd-toggle" class="badge" title="Show/hide key toolbar">⌨</button>
+            <button type="button" id="sound-toggle" class="badge" title="Toggle sound notifications">🔔</button>
+            <div id="status-bar" class="badge status-offline" title="Connecting..."><span class="ico">○</span><span class="label">Connecting...</span></div>
         </div>
+    </div>
+
+    <div id="sheet-backdrop" class="hidden">
+        <div id="sheet" role="dialog" aria-modal="true" aria-label="Switch machine"></div>
     </div>
 
     <script>
         const input = document.getElementById('cmd-input');
         input.value = '';
+        const terminal = document.getElementById('terminal');
         const outputContainer = document.getElementById('output-container');
+        const inputForm = document.getElementById('input-container');
         const promptLabel = document.getElementById('prompt-label');
         const statusBar = document.getElementById('status-bar');
         const mdToggle = document.getElementById('md-toggle');
+        const kbdToggle = document.getElementById('kbd-toggle');
+        const soundToggle = document.getElementById('sound-toggle');
+        const toolbar = document.getElementById('toolbar');
+        const suggestionsBar = document.getElementById('suggestions');
 
-        let ws;
+        const PLATFORM = {{ platform_name | default('') | tojson }};
+        const INITIAL_CWD = {{ initial_cwd | tojson }};
+        const INITIAL_PROMPT = {{ initial_prompt | tojson }};
+        const REMOTE_ENABLED = {{ remote_enabled | default(false) | tojson }};
+        const BASE_TITLE = 'Smart Terminal';
+        const targetChip = document.getElementById('target-chip');
+        const sheetBackdrop = document.getElementById('sheet-backdrop');
+        const sheetEl = document.getElementById('sheet');
+        const HELP_TEXT = [
+            'Tips:',
+            '  Tab / Shift+Tab ........ autocomplete (tap a chip to pick)',
+            '  Ctrl+C ................. stop a running command (or clear the line)',
+            '  Ctrl+L, clear, cls ..... clear the screen',
+            '  Up / Down .............. command history',
+            '  mdview FILE, md TEXT ... render markdown (mdtext TEXT on Windows)',
+            '  Select text + Ctrl/Cmd+C, or right-click, to copy.',
+            '  Bottom bar: machine chip (switch / pair devices), ✨ auto-markdown, ⌨ key toolbar, 🔔 sound.'
+        ].join('\n');
+
+        let ws = null;
+        let currentTarget = 'local';
+        let targetOffline = false;
+        let targetInfo = { target: 'local', name: 'server', platform_name: PLATFORM };
         let isRunning = false;
         let autoMarkdown = true;
         let currentStreamDiv = null;
         let currentStreamRaw = "";
-        let currentCwd = {{ initial_cwd | tojson }};
-        let currentPrompt = {{ initial_prompt | tojson }};
+        let currentCwd = INITIAL_CWD;
+        let currentPrompt = INITIAL_PROMPT;
         let commandHistory = [];
         let historyIndex = -1;
+
+        // Command timing / outcome
+        let cmdStart = 0;
+        let sawError = false;
+
+        // Waiting-for-input detection
+        let waitTimer = null;
+        let waitingPinged = false;
+        let waitingActive = false;
+
+        // Reconnect
+        let reconnectAttempt = 0;
+        let reconnectTimer = null;
+        let everConnected = false;
+        let wasOpen = false;
 
         // Tab Autocomplete State
         let tabMatches = [];
         let tabIndex = -1;
         let tabPrefixCmd = "";
         let lastTabDirection = 1;
+        let lastTabText = null;
 
+        // ---------- Storage helpers ----------
+        function lsGet(key) {
+            try { return window.localStorage.getItem(key); } catch (e) { return null; }
+        }
+        function lsSet(key, val) {
+            try { window.localStorage.setItem(key, val); } catch (e) { /* ignore */ }
+        }
+
+        // ---------- Target (which machine am I on) ----------
+        function setLocalInfo() {
+            currentTarget = 'local';
+            targetOffline = false;
+            targetInfo = { target: 'local', name: 'server', platform_name: PLATFORM };
+        }
+        (function loadSavedTarget() {
+            const saved = lsGet('st_target');
+            if (saved && saved !== 'local' && REMOTE_ENABLED) {
+                currentTarget = saved;
+                targetInfo = {
+                    target: saved,
+                    name: lsGet('st_target_name') || saved,
+                    platform_name: lsGet('st_target_plat') || ''
+                };
+            }
+        })();
+        function updateChip() {
+            const local = targetInfo.target === 'local';
+            const dot = targetOffline ? '🔴' : (local ? '🟢' : '🟣');
+            const tail = targetOffline ? 'offline' : (targetInfo.platform_name || '');
+            targetChip.textContent = `${dot} ${targetInfo.name}${tail ? ' · ' + tail : ''}`;
+            targetChip.title = 'Connected machine: ' + targetInfo.name + ' (tap to switch)';
+            document.body.classList.toggle('t-remote', !local && !targetOffline);
+            document.body.classList.toggle('t-offline', targetOffline);
+        }
+
+        // ---------- Audio (Web Audio synthesized tones) ----------
+        let soundOn = lsGet('st_sound') !== '0';
+        let audioCtx = null;
+
+        function getCtx() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return null;
+                try { audioCtx = new AC(); } catch (e) { return null; }
+            }
+            return audioCtx;
+        }
+        function unlockAudio() {
+            const c = getCtx();
+            if (c && c.state === 'suspended') {
+                try { c.resume().catch(() => {}); } catch (e) { /* ignore */ }
+            }
+        }
+        ['pointerdown', 'touchend', 'keydown', 'click'].forEach((ev) => {
+            document.addEventListener(ev, unlockAudio, { passive: true, capture: true });
+        });
+
+        function tone(freq, start, dur, type, gain, endFreq) {
+            if (!soundOn) return;
+            const c = getCtx();
+            if (!c) return;
+            try {
+                if (c.state === 'suspended') c.resume().catch(() => {});
+                const t0 = c.currentTime + (start || 0);
+                const osc = c.createOscillator();
+                const g = c.createGain();
+                osc.type = type || 'sine';
+                osc.frequency.setValueAtTime(freq, t0);
+                if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+                const peak = gain || 0.07;
+                g.gain.setValueAtTime(0.0001, t0);
+                g.gain.exponentialRampToValueAtTime(peak, t0 + 0.012);
+                g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+                osc.connect(g);
+                g.connect(c.destination);
+                osc.start(t0);
+                osc.stop(t0 + dur + 0.05);
+            } catch (e) { /* ignore audio errors */ }
+        }
+        function vibrate(pattern) {
+            if (!soundOn) return;
+            try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ignore */ }
+        }
+        const Sounds = {
+            chime()      { tone(784, 0, 0.18, 'sine', 0.07); tone(1047, 0.14, 0.32, 'sine', 0.07); },
+            errorDone()  { tone(180, 0, 0.35, 'triangle', 0.09); vibrate(120); },
+            bell()       { tone(880, 0, 0.12, 'square', 0.035); tone(660, 0.1, 0.16, 'square', 0.035); },
+            tick()       { tone(1800, 0, 0.03, 'sine', 0.04); },
+            disconnect() { tone(660, 0, 0.14, 'sine', 0.07); tone(494, 0.13, 0.14, 'sine', 0.07); tone(330, 0.26, 0.25, 'sine', 0.07); vibrate([80, 60, 80]); },
+            reconnect()  { tone(330, 0, 0.12, 'sine', 0.06); tone(494, 0.11, 0.12, 'sine', 0.06); tone(660, 0.22, 0.22, 'sine', 0.06); },
+            ping()       { tone(988, 0, 0.16, 'sine', 0.06); },
+            click()      { tone(1200, 0, 0.025, 'square', 0.04); },
+            switched()   { tone(523, 0, 0.09, 'triangle', 0.07); tone(784, 0.08, 0.09, 'triangle', 0.07); tone(1175, 0.16, 0.2, 'triangle', 0.07); }
+        };
+
+        function updateSoundToggle() {
+            soundToggle.textContent = soundOn ? '🔔' : '🔕';
+            soundToggle.classList.toggle('off', !soundOn);
+        }
+        updateSoundToggle();
+        soundToggle.addEventListener('click', () => {
+            soundOn = !soundOn;
+            lsSet('st_sound', soundOn ? '1' : '0');
+            updateSoundToggle();
+            if (soundOn) { unlockAudio(); Sounds.tick(); }
+            input.focus();
+        });
+
+        // ---------- Title flash ----------
+        let titleFlashing = false;
+        function flashTitle() {
+            if (document.hidden || !document.hasFocus()) {
+                document.title = '✓ Done — ' + BASE_TITLE;
+                titleFlashing = true;
+            }
+        }
+        function restoreTitle() {
+            if (titleFlashing) {
+                document.title = document.querySelector('title').dataset.base || 'Smart Terminal - Cross-Platform Web Edition';
+                titleFlashing = false;
+            }
+        }
+        document.querySelector('title').dataset.base = document.title;
+        window.addEventListener('focus', restoreTitle);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) restoreTitle(); });
+
+        // ---------- Status ----------
+        function setStatus(cls, icon, text) {
+            statusBar.className = 'badge ' + cls;
+            statusBar.title = text;
+            statusBar.innerHTML = '';
+            const i = document.createElement('span');
+            i.className = 'ico';
+            i.textContent = icon;
+            const l = document.createElement('span');
+            l.className = 'label';
+            l.textContent = text;
+            statusBar.appendChild(i);
+            statusBar.appendChild(l);
+        }
+        function setStatusIdle() { setStatus('status-online', '●', 'Connected'); }
+        function setStatusRunning() { setStatus('status-running', '⚡', 'Running (Ctrl+C to stop)'); }
+        setStatus('status-offline', '○', 'Connecting...');
+
+        // ---------- Misc helpers ----------
+        function scrollToBottom(force) {
+            if (!force && window.getSelection().toString().length > 0) return;
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+        function wsOpen() { return ws && ws.readyState === WebSocket.OPEN; }
+        function send(obj) {
+            if (!wsOpen()) return false;
+            try { ws.send(JSON.stringify(obj)); return true; } catch (e) { return false; }
+        }
+        function shakeInput() {
+            inputForm.classList.remove('bad');
+            void inputForm.offsetWidth;
+            inputForm.classList.add('bad');
+        }
+        inputForm.addEventListener('animationend', () => inputForm.classList.remove('bad'));
+
+        function appendNote(text, cls) {
+            const d = document.createElement('div');
+            d.className = cls || 'system-note';
+            d.textContent = text;
+            outputContainer.appendChild(d);
+        }
+
+        function clearWaiting() {
+            if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
+            if (waitingActive) {
+                waitingActive = false;
+                inputForm.classList.remove('waiting');
+                if (isRunning) setStatusRunning();
+            }
+        }
+        function onWaitingForInput() {
+            waitTimer = null;
+            if (!isRunning) return;
+            waitingActive = true;
+            inputForm.classList.add('waiting');
+            setStatus('status-waiting', '⌨', 'Waiting for input');
+            if (!waitingPinged) {
+                waitingPinged = true;
+                Sounds.ping();
+            }
+        }
+
+        // ---------- Tab state / suggestions ----------
         function resetTabState() {
             tabMatches = [];
             tabIndex = -1;
             tabPrefixCmd = "";
+            lastTabText = null;
+        }
+        function hideSuggestions() {
+            suggestionsBar.classList.add('hidden');
+            suggestionsBar.innerHTML = '';
+        }
+        function renderSuggestions(activeIdx) {
+            suggestionsBar.innerHTML = '';
+            if (!tabMatches || tabMatches.length < 2) {
+                suggestionsBar.classList.add('hidden');
+                return;
+            }
+            tabMatches.forEach((m, idx) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'chip' + (idx === activeIdx ? ' active' : '');
+                b.textContent = m;
+                b.dataset.idx = String(idx);
+                keepFocus(b);
+                b.addEventListener('click', () => {
+                    input.value = tabPrefixCmd + m;
+                    resetTabState();
+                    hideSuggestions();
+                    focusInput();
+                });
+                suggestionsBar.appendChild(b);
+            });
+            suggestionsBar.classList.remove('hidden');
+            const active = suggestionsBar.querySelector('.chip.active');
+            if (active && active.scrollIntoView) {
+                try { active.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* ignore */ }
+            }
+        }
+        function focusInput() {
+            try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+            const len = input.value.length;
+            try { input.setSelectionRange(len, len); } catch (e) { /* ignore */ }
+            scrollToBottom(true);
+        }
+        // Keep the input focused (and on-screen keyboard open) when pressing a control
+        function keepFocus(el) {
+            el.addEventListener('pointerdown', (e) => e.preventDefault());
+            el.addEventListener('mousedown', (e) => e.preventDefault());
         }
 
-        // Only focus input if the user didn't highlight text
-        document.addEventListener('mouseup', (e) => {
-            if (e.target.closest('#top-controls')) return;
-            const selection = window.getSelection().toString();
-            if (selection.length === 0) {
-                input.focus();
-            }
-        });
-
-        // Right-Click Copy if text is highlighted
-        document.addEventListener('contextmenu', async (e) => {
-            const selection = window.getSelection().toString();
-            if (selection.length > 0) {
-                e.preventDefault();
-                await navigator.clipboard.writeText(selection);
-                window.getSelection().removeAllRanges();
-                input.focus();
-            }
-        });
-
+        // ---------- Markdown ----------
         function toggleAutoMarkdown(e) {
-            e.stopPropagation();
+            if (e) e.stopPropagation();
             autoMarkdown = !autoMarkdown;
-            mdToggle.textContent = autoMarkdown ? "✨ Auto-Markdown: ON" : "Auto-Markdown: OFF";
-            mdToggle.className = autoMarkdown ? "badge" : "badge off";
+            mdToggle.classList.toggle('off', !autoMarkdown);
+            mdToggle.title = 'Auto-Markdown: ' + (autoMarkdown ? 'ON' : 'OFF') + ' (tap to toggle)';
+            input.focus();
         }
+        mdToggle.addEventListener('click', toggleAutoMarkdown);
+        keepFocus(mdToggle);
+        keepFocus(kbdToggle);
+        keepFocus(soundToggle);
+        keepFocus(document.getElementById('target-chip'));
 
         function looksLikeMarkdown(text) {
             return /(\*\*.*?\*\*|`[^`]+`|^#{1,4}\s|^\d+\.\s|^-\s|\*   )/m.test(text);
@@ -231,23 +711,470 @@
             }
         }
 
+        // ---------- Core actions (shared by keyboard + toolbar) ----------
+        function doTab(dir) {
+            if (isRunning) return;
+            lastTabDirection = dir < 0 ? -1 : 1;
+            if (tabMatches.length > 0) {
+                if (tabIndex < 0) {
+                    tabIndex = lastTabDirection > 0 ? 0 : tabMatches.length - 1;
+                } else {
+                    tabIndex = (tabIndex + lastTabDirection + tabMatches.length) % tabMatches.length;
+                }
+                input.value = tabPrefixCmd + tabMatches[tabIndex];
+                renderSuggestions(tabIndex);
+                focusInput();
+            } else {
+                lastTabText = input.value;
+                if (!send({ action: 'autocomplete', text: input.value })) {
+                    Sounds.bell();
+                    shakeInput();
+                }
+            }
+        }
+
+        function historyPrev() {
+            if (isRunning) return;
+            if (historyIndex > 0) {
+                historyIndex--;
+                input.value = commandHistory[historyIndex];
+                hideSuggestions();
+                resetTabState();
+                focusInput();
+            }
+        }
+        function historyNext() {
+            if (isRunning) return;
+            if (historyIndex < commandHistory.length - 1) {
+                historyIndex++;
+                input.value = commandHistory[historyIndex];
+            } else {
+                historyIndex = commandHistory.length;
+                input.value = '';
+            }
+            hideSuggestions();
+            resetTabState();
+            focusInput();
+        }
+
+        function insertText(text) {
+            input.focus();
+            const s = input.selectionStart == null ? input.value.length : input.selectionStart;
+            const e = input.selectionEnd == null ? input.value.length : input.selectionEnd;
+            if (typeof input.setRangeText === 'function') {
+                input.setRangeText(text, s, e, 'end');
+            } else {
+                input.value = input.value.slice(0, s) + text + input.value.slice(e);
+                const pos = s + text.length;
+                try { input.setSelectionRange(pos, pos); } catch (err) { /* ignore */ }
+            }
+            // Fires our 'input' listener: resets tab state, hides suggestions
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        function moveCaret(delta) {
+            input.focus();
+            const s = input.selectionStart == null ? input.value.length : input.selectionStart;
+            const pos = Math.max(0, Math.min(input.value.length, s + delta));
+            try { input.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
+        }
+        function caretHome() { input.focus(); try { input.setSelectionRange(0, 0); } catch (e) { /* ignore */ } }
+        function caretEnd() { input.focus(); const n = input.value.length; try { input.setSelectionRange(n, n); } catch (e) { /* ignore */ } }
+
+        function clearScreen() {
+            outputContainer.innerHTML = '';
+            currentStreamDiv = null;
+            currentStreamRaw = '';
+            scrollToBottom(true);
+        }
+
+        function escapeLine() {
+            input.value = '';
+            resetTabState();
+            hideSuggestions();
+            historyIndex = commandHistory.length;
+            focusInput();
+        }
+
+        function interrupt() {
+            if (isRunning) {
+                if (send({ action: 'kill' })) {
+                    Sounds.click();
+                } else {
+                    Sounds.bell();
+                }
+                return;
+            }
+            // Shell-like ^C on the idle line: echo and clear
+            const d = document.createElement('div');
+            d.className = 'history-item';
+            d.textContent = `${currentPrompt}${input.value}^C`;
+            outputContainer.appendChild(d);
+            input.value = '';
+            resetTabState();
+            hideSuggestions();
+            historyIndex = commandHistory.length;
+            Sounds.click();
+            scrollToBottom(true);
+            focusInput();
+        }
+
+        let lastSubmitAt = 0;
+        function submitLine() {
+            const now = Date.now();
+            if (now - lastSubmitAt < 60) return; // guard against double firing (keydown + submit)
+            lastSubmitAt = now;
+
+            hideSuggestions();
+            resetTabState();
+            const text = input.value;
+
+            if (isRunning) {
+                if (!send({ action: 'stdin', data: text })) {
+                    Sounds.bell();
+                    shakeInput();
+                    return;
+                }
+                input.value = '';
+                if (currentStreamDiv) {
+                    currentStreamRaw += text + '\n';
+                    renderCurrentStream();
+                    currentStreamDiv = null;
+                    currentStreamRaw = "";
+                }
+                waitingPinged = false;
+                clearWaiting();
+                scrollToBottom(true);
+                return;
+            }
+
+            const cleanCmd = text.trim().toLowerCase();
+            if (cleanCmd === 'help') {
+                input.value = '';
+                commandHistory.push(text);
+                historyIndex = commandHistory.length;
+                const echo = document.createElement('div');
+                echo.className = 'history-item';
+                echo.textContent = `${currentPrompt}${text}`;
+                outputContainer.appendChild(echo);
+                const h = document.createElement('div');
+                h.className = 'stream-output';
+                h.textContent = HELP_TEXT;
+                outputContainer.appendChild(h);
+                scrollToBottom(true);
+                return;
+            }
+            const isClear = (cleanCmd === 'cls' || cleanCmd === 'clear');
+
+            if (!isClear && !wsOpen()) {
+                Sounds.bell();
+                shakeInput();
+                return;
+            }
+
+            input.value = '';
+            if (text.trim() !== '') {
+                commandHistory.push(text);
+            }
+            historyIndex = commandHistory.length;
+
+            const cmdEcho = document.createElement('div');
+            cmdEcho.className = 'history-item';
+            cmdEcho.textContent = `${currentPrompt}${text}`;
+            outputContainer.appendChild(cmdEcho);
+
+            // Support both 'cls' (Windows) and 'clear' (macOS/Linux)
+            if (isClear) {
+                outputContainer.innerHTML = '';
+                scrollToBottom(true);
+                return;
+            }
+
+            isRunning = true;
+            sawError = false;
+            waitingPinged = false;
+            cmdStart = Date.now();
+            promptLabel.textContent = '';
+            setStatusRunning();
+
+            send({ action: 'execute', command: text });
+            scrollToBottom(true);
+        }
+
+        async function pasteClipboard() {
+            try {
+                const t = await navigator.clipboard.readText();
+                if (t) insertText(t.replace(/\r?\n/g, ' '));
+                else focusInput();
+            } catch (e) {
+                Sounds.bell();
+                shakeInput();
+                focusInput();
+            }
+        }
+
+        // ---------- Form / input events ----------
+        inputForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            submitLine();
+        });
+
+        input.addEventListener('input', () => {
+            resetTabState();
+            hideSuggestions();
+            if (waitingActive) {
+                // user is typing a reply: keep highlight but nothing else
+            }
+        });
+
+        input.addEventListener('keydown', (e) => {
+            // Android Gboard sends key 'Unidentified' / keyCode 229 while composing: ignore.
+            if (e.isComposing || e.keyCode === 229) return;
+
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                doTab(e.shiftKey ? -1 : 1);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                historyPrev();
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                historyNext();
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                escapeLine();
+            } else if (e.key === 'Enter' || e.keyCode === 13) {
+                // preventDefault stops the implicit form submit, so submit won't double-fire
+                e.preventDefault();
+                submitLine();
+            }
+        });
+
+        // ---------- Focus handling (touch-safe) ----------
+        let downInfo = null;
+        function inChrome(target) {
+            return target && target.closest && target.closest('#bottom-dock, #sheet-backdrop');
+        }
+        document.addEventListener('pointerdown', (e) => {
+            downInfo = { x: e.clientX, y: e.clientY, type: e.pointerType, moved: false, chrome: !!inChrome(e.target) };
+        }, { passive: true });
+        document.addEventListener('pointermove', (e) => {
+            if (downInfo && !downInfo.moved) {
+                if (Math.abs(e.clientX - downInfo.x) > 10 || Math.abs(e.clientY - downInfo.y) > 10) downInfo.moved = true;
+            }
+        }, { passive: true });
+        document.addEventListener('pointercancel', () => { downInfo = null; }, { passive: true });
+        document.addEventListener('pointerup', (e) => {
+            const info = downInfo;
+            downInfo = null;
+            if (inChrome(e.target) || (info && info.chrome)) return;
+            const selection = window.getSelection().toString();
+            if (selection.length > 0) return;
+            if (info && info.type !== 'mouse' && info.moved) return; // scrolling / swiping, don't pop keyboard
+            if (info && info.type !== 'mouse') {
+                // tap
+                focusInput();
+            } else {
+                input.focus();
+            }
+        });
+
+        // Right-Click Copy if text is highlighted
+        document.addEventListener('contextmenu', async (e) => {
+            const selection = window.getSelection().toString();
+            if (selection.length > 0) {
+                e.preventDefault();
+                try { await navigator.clipboard.writeText(selection); } catch (err) { /* ignore */ }
+                window.getSelection().removeAllRanges();
+                input.focus();
+            }
+        });
+
+        // Global Keyboard Listener (Windows Ctrl+C/V, macOS Cmd+C/V, Ctrl+C interrupt, Ctrl+L clear)
+        document.addEventListener('keydown', (e) => {
+            const key = (typeof e.key === 'string') ? e.key : '';
+            const lower = key.toLowerCase();
+            const selection = window.getSelection().toString();
+
+            if (e.ctrlKey && lower === 'c') {
+                if (isRunning && selection.length === 0) {
+                    e.preventDefault();
+                    interrupt();
+                    return;
+                }
+                if (selection.length > 0) {
+                    return; // Allow browser copy
+                }
+            }
+
+            if (e.ctrlKey && !e.altKey && !e.metaKey && lower === 'l') {
+                e.preventDefault();
+                clearScreen();
+                return;
+            }
+
+            // Auto-focus input on normal typing or Ctrl+V / Cmd+V paste
+            if (document.activeElement !== input && !e.ctrlKey && !e.altKey && !e.metaKey && key.length === 1) {
+                input.focus();
+            } else if ((e.ctrlKey || e.metaKey) && lower === 'v' && document.activeElement !== input) {
+                input.focus();
+            }
+        });
+
+        // ---------- Toolbar ----------
+        function isTouchish() {
+            try {
+                return window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(max-width: 700px)').matches;
+            } catch (e) { return false; }
+        }
+        function toolbarWanted() {
+            const saved = lsGet('st_toolbar');
+            if (saved === '1') return true;
+            if (saved === '0') return false;
+            return isTouchish();
+        }
+        function applyToolbar(show) {
+            toolbar.classList.toggle('hidden', !show);
+            kbdToggle.classList.toggle('on', show);
+            kbdToggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+            sizeTerminal();
+        }
+        kbdToggle.addEventListener('click', () => {
+            const show = toolbar.classList.contains('hidden');
+            lsSet('st_toolbar', show ? '1' : '0');
+            applyToolbar(show);
+            input.focus();
+        });
+
+        function buildToolbar() {
+            const defs = [
+                { label: 'Tab', cls: 'wide', fn: () => doTab(1) },
+                { label: '⇧Tab', cls: 'wide', fn: () => doTab(-1) },
+                { label: '↑', fn: historyPrev, title: 'History previous' },
+                { label: '↓', fn: historyNext, title: 'History next' },
+                { label: '←', fn: () => moveCaret(-1) },
+                { label: '→', fn: () => moveCaret(1) },
+                { label: 'Home', cls: 'wide', fn: caretHome },
+                { label: 'End', cls: 'wide', fn: caretEnd },
+                { label: 'Ctrl+C', cls: 'wide danger', fn: interrupt },
+                { label: 'Esc', fn: escapeLine },
+                { label: 'Clear', cls: 'wide', fn: () => { clearScreen(); focusInput(); } },
+                { label: 'Paste', cls: 'wide', fn: pasteClipboard }
+            ];
+            let syms = ['/', '\\', '-', '_', '.', '~', '|', '>', '&', '*', '"', "'", ':', '$'];
+            const front = (PLATFORM === 'windows') ? ['\\'] : ['/', '~'];
+            syms = front.concat(syms.filter((s) => front.indexOf(s) === -1));
+            syms.forEach((s) => defs.push({ label: s, cls: 'sym', fn: () => insertText(s), title: 'Insert ' + s }));
+
+            defs.forEach((d) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'key ' + (d.cls || '');
+                b.textContent = d.label;
+                if (d.title) b.title = d.title;
+                b.setAttribute('tabindex', '-1');
+                keepFocus(b);
+                b.addEventListener('click', (ev) => {
+                    ev.preventDefault();
+                    d.fn();
+                });
+                toolbar.appendChild(b);
+            });
+        }
+        buildToolbar();
+        applyToolbar(toolbarWanted());
+
+        // ---------- Viewport / keyboard handling ----------
+        function sizeTerminal() {
+            const vv = window.visualViewport;
+            if (vv && vv.scale <= 1.01) {
+                document.documentElement.style.setProperty('--app-h', vv.height + 'px');
+            }
+            window.scrollTo(0, 0);
+            scrollToBottom(true);
+        }
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', sizeTerminal);
+            window.visualViewport.addEventListener('scroll', () => { window.scrollTo(0, 0); });
+        }
+        window.addEventListener('resize', sizeTerminal);
+        input.addEventListener('focus', () => { setTimeout(() => scrollToBottom(true), 150); });
+        sizeTerminal();
+
+        // ---------- WebSocket ----------
         function connectWebSocket() {
+            reconnectTimer = null;
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+            ws = new WebSocket(`${protocol}//${window.location.host}/ws?target=${encodeURIComponent(currentTarget)}`);
 
             ws.onopen = () => {
-                statusBar.textContent = '● Connected';
-                statusBar.className = 'status-online';
+                const isReconnect = everConnected;
+                everConnected = true;
+                wasOpen = true;
+                reconnectAttempt = 0;
+
+                // New connection means a new shell session on the backend
+                isRunning = false;
+                currentStreamDiv = null;
+                currentStreamRaw = "";
+                waitingPinged = false;
+                clearWaiting();
+                resetTabState();
+                hideSuggestions();
+                currentCwd = INITIAL_CWD;
+                currentPrompt = currentTarget === 'local' ? INITIAL_PROMPT : '';
+                promptLabel.textContent = currentPrompt;
+                targetOffline = false;
+                updateChip();
+                setStatusIdle();
+
+                if (isReconnect) {
+                    appendNote('[Reconnected - new shell session]');
+                    Sounds.reconnect();
+                    scrollToBottom(true);
+                }
             };
 
-            ws.onclose = () => {
-                statusBar.textContent = '○ Disconnected (Reconnecting...)';
-                statusBar.className = 'status-offline';
-                setTimeout(connectWebSocket, 2000);
+            ws.onerror = () => { /* onclose follows */ };
+
+            ws.onclose = (ev) => {
+                if (ev && ev.code === 4401) { window.location.href = '/login'; return; }
+                if (ev && ev.code === 4404) {
+                    const gone = targetInfo.name;
+                    wasOpen = false;
+                    isRunning = false;
+                    clearWaiting();
+                    currentStreamDiv = null;
+                    currentStreamRaw = '';
+                    setLocalInfo();
+                    lsSet('st_target', 'local');
+                    updateChip();
+                    appendNote(`[${gone} is unavailable - back on this server]`);
+                    Sounds.disconnect();
+                    connectWebSocket();
+                    return;
+                }
+                const wasConnected = wasOpen;
+                wasOpen = false;
+                isRunning = false;
+                clearWaiting();
+                currentStreamDiv = null;
+                currentStreamRaw = "";
+                if (!promptLabel.textContent) promptLabel.textContent = currentPrompt;
+
+                const delay = Math.min(10000, 1000 * Math.pow(2, reconnectAttempt));
+                reconnectAttempt++;
+                const secs = Math.round(delay / 1000);
+                setStatus('status-offline', '○', `Disconnected (retry in ${secs}s)`);
+                if (wasConnected) Sounds.disconnect();
+
+                if (reconnectTimer) clearTimeout(reconnectTimer);
+                reconnectTimer = setTimeout(connectWebSocket, delay);
             };
 
             ws.onmessage = (event) => {
-                const msg = JSON.parse(event.data);
+                let msg;
+                try { msg = JSON.parse(event.data); } catch (e) { return; }
 
                 if (msg.type === 'stream') {
                     if (!currentStreamDiv) {
@@ -258,152 +1185,307 @@
                     }
                     currentStreamRaw += msg.data;
                     renderCurrentStream();
+
+                    clearWaiting();
+                    if (isRunning && typeof msg.data === 'string' && msg.data.length > 0 && !/[\r\n]$/.test(msg.data)) {
+                        waitTimer = setTimeout(onWaitingForInput, 1500);
+                    }
                 }
                 else if (msg.type === 'markdown') {
+                    clearWaiting();
                     const mdDiv = document.createElement('div');
                     mdDiv.className = 'markdown-output';
                     mdDiv.innerHTML = DOMPurify.sanitize(marked.parse(msg.data));
                     outputContainer.appendChild(mdDiv);
                 }
                 else if (msg.type === 'error') {
+                    clearWaiting();
+                    sawError = true;
                     const errDiv = document.createElement('div');
                     errDiv.className = 'error-output';
                     errDiv.textContent = msg.data;
                     outputContainer.appendChild(errDiv);
                 }
                 else if (msg.type === 'complete') {
+                    const elapsed = cmdStart ? (Date.now() - cmdStart) : 0;
+                    const wasRunning = isRunning;
                     isRunning = false;
+                    waitingPinged = false;
+                    clearWaiting();
                     currentStreamDiv = null;
                     currentStreamRaw = "";
                     currentCwd = msg.cwd;
                     currentPrompt = msg.prompt || `${currentCwd}>`;
                     promptLabel.textContent = currentPrompt;
-                    statusBar.textContent = '● Connected';
-                    statusBar.className = 'status-online';
+                    setStatusIdle();
+
+                    if (wasRunning) {
+                        if (sawError) {
+                            Sounds.errorDone();
+                        } else if (elapsed > 2000 || document.hidden) {
+                            Sounds.chime();
+                        }
+                        if (elapsed > 2000 || document.hidden || sawError) flashTitle();
+                    }
+                    sawError = false;
+                    cmdStart = 0;
                 }
                 else if (msg.type === 'autocomplete') {
-                    if (msg.matches && msg.matches.length > 0) {
-                        tabMatches = msg.matches;
-                        tabPrefixCmd = msg.prefix_cmd;
-                        tabIndex = lastTabDirection > 0 ? 0 : tabMatches.length - 1;
-                        input.value = tabPrefixCmd + tabMatches[tabIndex];
-                    }
+                    handleAutocomplete(msg);
+                }
+                else if (msg.type === 'target') {
+                    currentTarget = msg.target || 'local';
+                    targetOffline = false;
+                    targetInfo = {
+                        target: currentTarget,
+                        name: msg.name || (currentTarget === 'local' ? 'server' : currentTarget),
+                        platform_name: msg.platform_name || ''
+                    };
+                    lsSet('st_target', currentTarget);
+                    lsSet('st_target_name', targetInfo.name);
+                    lsSet('st_target_plat', targetInfo.platform_name);
+                    if (msg.prompt) { currentPrompt = msg.prompt; }
+                    if (msg.cwd) { currentCwd = msg.cwd; }
+                    if (!isRunning) promptLabel.textContent = currentPrompt;
+                    updateChip();
+                }
+                else if (msg.type === 'target_offline') {
+                    targetOffline = true;
+                    isRunning = false;
+                    waitingPinged = false;
+                    clearWaiting();
+                    currentStreamDiv = null;
+                    currentStreamRaw = '';
+                    cmdStart = 0;
+                    promptLabel.textContent = currentPrompt || '>';
+                    setStatus('status-offline', '○', 'Device offline');
+                    updateChip();
+                    Sounds.disconnect();
+                    openSheet();
                 }
 
-                if (window.getSelection().toString().length === 0) {
-                    window.scrollTo(0, document.body.scrollHeight);
-                }
+                scrollToBottom(false);
             };
         }
 
-        connectWebSocket();
+        function handleAutocomplete(msg) {
+            // Ignore stale replies (user kept typing)
+            if (lastTabText !== null && input.value !== lastTabText) return;
+            const matches = msg.matches || [];
+            const prefixCmd = msg.prefix_cmd || '';
 
-        // Global Keyboard Listener (Supports Windows Ctrl+C/V and macOS Cmd+C/V + Ctrl+C interrupt)
-        document.addEventListener('keydown', async (e) => {
-            const selection = window.getSelection().toString();
-
-            // Ctrl+C handling (Interrupt on both Mac & Windows; Copy on Windows if text selected)
-            if (e.ctrlKey && e.key.toLowerCase() === 'c') {
-                if (isRunning && selection.length === 0) {
-                    e.preventDefault();
-                    ws.send(JSON.stringify({ action: 'kill' }));
-                    return;
-                }
-                if (selection.length > 0) {
-                    return; // Allow browser copy
-                }
-            }
-
-            // Auto-focus input on normal typing or Ctrl+V / Cmd+V paste
-            if (document.activeElement !== input && !e.ctrlKey && !e.altKey && !e.metaKey && e.key.length === 1) {
-                input.focus();
-            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && document.activeElement !== input) {
-                input.focus();
-            }
-        });
-
-        input.addEventListener('keydown', (e) => {
-            // Handle Tab & Shift+Tab Autocomplete
-            if (e.key === 'Tab') {
-                e.preventDefault();
-                if (isRunning) return;
-
-                lastTabDirection = e.shiftKey ? -1 : 1;
-
-                if (tabMatches.length > 0) {
-                    tabIndex = (tabIndex + lastTabDirection + tabMatches.length) % tabMatches.length;
-                    input.value = tabPrefixCmd + tabMatches[tabIndex];
-                } else {
-                    ws.send(JSON.stringify({ action: 'autocomplete', text: input.value }));
-                }
+            if (matches.length === 0) {
+                resetTabState();
+                hideSuggestions();
+                Sounds.bell();
+                shakeInput();
                 return;
             }
 
-            if (e.key !== 'Shift') {
+            if (matches.length === 1) {
+                input.value = prefixCmd + matches[0];
                 resetTabState();
+                hideSuggestions();
+                focusInput();
+                return;
             }
 
-            // Up Arrow (History)
-            if (e.key === 'ArrowUp' && !isRunning) {
-                e.preventDefault();
-                if (historyIndex > 0) {
-                    historyIndex--;
-                    input.value = commandHistory[historyIndex];
+            // Multiple matches
+            tabMatches = matches;
+            tabPrefixCmd = prefixCmd;
+            const currentToken = (lastTabText || '').slice(prefixCmd.length);
+            const common = (typeof msg.common === 'string') ? msg.common : '';
+
+            if (common && common.length > currentToken.length) {
+                input.value = prefixCmd + common;
+                tabIndex = -1; // next Tab starts cycling from the first match
+                renderSuggestions(-1);
+            } else {
+                tabIndex = lastTabDirection > 0 ? 0 : tabMatches.length - 1;
+                input.value = tabPrefixCmd + tabMatches[tabIndex];
+                renderSuggestions(tabIndex);
+            }
+            Sounds.tick();
+            focusInput();
+        }
+
+        // ---------- Target sheet ----------
+        function el(tag, cls, text) {
+            const e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text != null) e.textContent = text;
+            return e;
+        }
+        function closeSheet() {
+            sheetBackdrop.classList.add('hidden');
+            sheetEl.innerHTML = '';
+            focusInput();
+        }
+        sheetBackdrop.addEventListener('click', (e) => { if (e.target === sheetBackdrop) closeSheet(); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !sheetBackdrop.classList.contains('hidden')) { e.preventDefault(); closeSheet(); }
+        }, true);
+        targetChip.addEventListener('click', () => openSheet());
+
+        function copyText(text) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                return navigator.clipboard.writeText(text).then(() => true, () => false);
+            }
+            return Promise.resolve(false);
+        }
+
+        async function fetchDevices() {
+            const r = await fetch('/api/devices', { credentials: 'same-origin' });
+            if (r.status === 401) { window.location.href = '/login'; return []; }
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return (await r.json()).devices || [];
+        }
+
+        async function openSheet() {
+            sheetBackdrop.classList.remove('hidden');
+            await renderSheet();
+        }
+
+        async function renderSheet(pairInfo) {
+            sheetEl.innerHTML = '';
+            const h = el('h3', null, 'Switch machine');
+            const x = el('button', null, '✕');
+            x.id = 'sheet-close'; x.type = 'button'; x.setAttribute('aria-label', 'Close');
+            x.addEventListener('click', closeSheet);
+            h.appendChild(x);
+            sheetEl.appendChild(h);
+
+            // This server
+            const row = el('div', 'dev-row');
+            const local = el('button', 'dev-pick is-local' + (currentTarget === 'local' ? ' current' : ''), '🟢 This server · ' + (PLATFORM || ''));
+            local.type = 'button';
+            local.addEventListener('click', () => switchTarget('local', 'server', PLATFORM));
+            row.appendChild(local);
+            sheetEl.appendChild(row);
+
+            if (!REMOTE_ENABLED) {
+                sheetEl.appendChild(el('p', 'sheet-note', 'Remote devices are disabled. Set the TERMINAL_ACCESS_TOKEN environment variable on the server and restart it to enable pairing other machines.'));
+                return;
+            }
+
+            const listBox = el('div');
+            sheetEl.appendChild(listBox);
+            listBox.appendChild(el('p', 'sheet-note', 'Loading devices…'));
+            let devices = [];
+            try { devices = await fetchDevices(); }
+            catch (e) { listBox.innerHTML = ''; listBox.appendChild(el('p', 'sheet-note', 'Could not load devices: ' + e.message)); }
+            if (devices.length || listBox.firstChild) listBox.innerHTML = '';
+            devices.forEach((d) => {
+                const r = el('div', 'dev-row');
+                const online = !!d.online;
+                const b = el('button', 'dev-pick is-remote' + (currentTarget === d.device_id ? ' current' : ''),
+                             `${online ? '🟣' : '⚪'} ${d.name} · ${d.platform_name || '?'}${online ? '' : ' (offline)'}`);
+                b.type = 'button';
+                b.disabled = !online;
+                b.addEventListener('click', () => switchTarget(d.device_id, d.name, d.platform_name));
+                const rv = el('button', 'dev-revoke', '✕');
+                rv.type = 'button'; rv.title = 'Revoke ' + d.name; rv.setAttribute('aria-label', 'Revoke ' + d.name);
+                rv.addEventListener('click', async () => {
+                    if (!confirm(`Revoke "${d.name}"? Its agent will be disconnected and must be paired again.`)) return;
+                    try {
+                        const resp = await fetch('/api/devices/' + encodeURIComponent(d.device_id), { method: 'DELETE', credentials: 'same-origin' });
+                        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                        if (currentTarget === d.device_id) { /* server sends target_offline */ }
+                    } catch (e) { alert('Revoke failed: ' + e.message); }
+                    renderSheet(pairInfo);
+                });
+                r.appendChild(b); r.appendChild(rv);
+                listBox.appendChild(r);
+            });
+            if (!devices.length) listBox.appendChild(el('p', 'sheet-note', 'No paired devices yet.'));
+
+            const pairBtn = el('button', 'sheet-btn', '＋ Pair new device');
+            pairBtn.type = 'button';
+            pairBtn.addEventListener('click', async () => {
+                try {
+                    const resp = await fetch('/api/pair-codes', { method: 'POST', credentials: 'same-origin' });
+                    if (resp.status === 401) { window.location.href = '/login'; return; }
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    renderSheet(await resp.json());
+                } catch (e) { alert('Could not create a pairing code: ' + e.message); }
+            });
+            sheetEl.appendChild(pairBtn);
+
+            if (pairInfo && pairInfo.code) {
+                const cmd = `python agent.py --server ${location.origin} --pair ${pairInfo.code}`;
+                const box = el('div', 'pair-box');
+                box.appendChild(el('div', 'pair-code', pairInfo.code));
+                box.appendChild(el('div', 'sheet-note', `On the other machine (needs this repo and: pip install websockets), run — code valid ${Math.round((pairInfo.expires_in || 600) / 60)} min, single use:`));
+                box.appendChild(el('code', 'pair-cmd', cmd));
+                const cp = el('button', 'sheet-btn', 'Copy command');
+                cp.type = 'button';
+                cp.addEventListener('click', async () => {
+                    const ok = await copyText(cmd);
+                    cp.textContent = ok ? 'Copied ✓' : 'Copy failed - select and copy manually';
+                });
+                box.appendChild(cp);
+                box.appendChild(el('p', 'sheet-note', 'Then start it with:  python agent.py'));
+                sheetEl.appendChild(box);
+            }
+        }
+
+        function switchTarget(id, name, plat) {
+            sheetBackdrop.classList.add('hidden');
+            sheetEl.innerHTML = '';
+            if (id === currentTarget && wsOpen() && !targetOffline) { focusInput(); return; }
+            if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+            if (ws) {
+                const old = ws;
+                old.onclose = null; old.onmessage = null; old.onerror = null; old.onopen = null;
+                try { old.close(); } catch (e) { /* ignore */ }
+                ws = null;
+            }
+            isRunning = false;
+            wasOpen = false;
+            everConnected = false; // suppress the '[Reconnected]' note on a deliberate switch
+            reconnectAttempt = 0;
+            clearWaiting();
+            resetTabState();
+            hideSuggestions();
+            currentStreamDiv = null;
+            currentStreamRaw = '';
+            if (id === 'local') {
+                setLocalInfo();
+            } else {
+                currentTarget = id;
+                targetOffline = false;
+                targetInfo = { target: id, name: name || id, platform_name: plat || '' };
+            }
+            updateChip();
+            clearScreen();
+            appendNote(`── now on ${targetInfo.name} ──`);
+            Sounds.switched();
+            promptLabel.textContent = '';
+            setStatus('status-offline', '○', 'Connecting...');
+            connectWebSocket();
+            focusInput();
+        }
+
+        async function init() {
+            updateChip();
+            if (currentTarget !== 'local') {
+                let ok = false;
+                let name = targetInfo.name;
+                try {
+                    const devs = await fetchDevices();
+                    const d = devs.find((x) => x.device_id === currentTarget);
+                    if (d) { name = d.name; ok = !!d.online; targetInfo.name = d.name; targetInfo.platform_name = d.platform_name || ''; }
+                } catch (e) { ok = false; }
+                if (!ok) {
+                    setLocalInfo();
+                    lsSet('st_target', 'local');
+                    updateChip();
+                    appendNote(`[${name} is offline - using this server]`);
                 }
             }
-            // Down Arrow (History)
-            else if (e.key === 'ArrowDown' && !isRunning) {
-                e.preventDefault();
-                if (historyIndex < commandHistory.length - 1) {
-                    historyIndex++;
-                    input.value = commandHistory[historyIndex];
-                } else {
-                    historyIndex = commandHistory.length;
-                    input.value = '';
-                }
-            }
-            // Enter Key
-            else if (e.key === 'Enter') {
-                const text = input.value;
-                input.value = '';
-
-                if (isRunning) {
-                    if (currentStreamDiv) {
-                        currentStreamRaw += text + '\n';
-                        renderCurrentStream();
-                        currentStreamDiv = null;
-                        currentStreamRaw = "";
-                    }
-                    ws.send(JSON.stringify({ action: 'stdin', data: text }));
-                    return;
-                }
-
-                if (text.trim() !== '') {
-                    commandHistory.push(text);
-                    historyIndex = commandHistory.length;
-                }
-
-                const cmdEcho = document.createElement('div');
-                cmdEcho.className = 'history-item';
-                cmdEcho.textContent = `${currentPrompt}${text}`;
-                outputContainer.appendChild(cmdEcho);
-
-                // Support both 'cls' (Windows) and 'clear' (macOS/Linux)
-                const cleanCmd = text.trim().toLowerCase();
-                if (cleanCmd === 'cls' || cleanCmd === 'clear') {
-                    outputContainer.innerHTML = '';
-                    return;
-                }
-
-                isRunning = true;
-                promptLabel.textContent = '';
-                statusBar.textContent = '⚡ Running (Ctrl+C to stop)';
-                statusBar.className = 'status-running';
-
-                ws.send(JSON.stringify({ action: 'execute', command: text }));
-                window.scrollTo(0, document.body.scrollHeight);
-            }
-        });
+            connectWebSocket();
+        }
+        init();
     </script>
 </body>
 </html>
